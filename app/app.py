@@ -8,6 +8,18 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Group 83 - House Price Pipeline", page_icon=":material/home_work:", layout="wide")
+st.html("""
+<style>
+.block-container {padding-top: 1.2rem; padding-bottom: 1rem; padding-left: 2rem; padding-right: 2rem;}
+[data-testid="stVerticalBlock"] {gap: 0.6rem;}
+[data-testid="stMetric"] {padding: 0.4rem 0.7rem;}
+[data-testid="stMetricValue"] {font-size: 1.5rem;}
+[data-testid="stMetricLabel"] p {font-size: 0.85rem;}
+h2 {font-size: 1.6rem !important; padding: 0.2rem 0 !important;}
+h3 {font-size: 1.2rem !important; padding: 0.4rem 0 0.2rem !important;}
+[data-testid="stSidebarContent"] [data-testid="stVerticalBlock"] {gap: 0.5rem;}
+</style>
+""")
 
 # on streamlit cloud the keys come from the app secrets, locally from ~/.aws
 try:
@@ -90,9 +102,15 @@ def table(rows, height=None, **kwargs):
     for col in df.columns:
         if pd.api.types.is_datetime64_any_dtype(df[col]) or col in ("started", "stopped", "time", "modified", "updated", "created", "finished"):
             df[col] = df[col].map(fmt_time)
+    config = kwargs.pop("column_config", {}) or {}
+    for col in df.columns:
+        if col not in config and df[col].dtype == object and df[col].astype(str).str.len().max() > 40:
+            config[col] = st.column_config.TextColumn(width="medium")
     if height:
-        kwargs["height"] = height
-    st.dataframe(df, hide_index=True, width="stretch", **kwargs)
+        kwargs["height"] = min(height, 360)
+    elif len(df) > 10:
+        kwargs["height"] = 360
+    st.dataframe(df, hide_index=True, width="stretch", column_config=config, **kwargs)
 
 
 def logs_panel(key, group=None, title="Latest log lines", limit=20):
@@ -334,7 +352,7 @@ with st.container(border=True):
             st.caption("Add `owner = \"<your BITS ID>\"` under `[app]` in the app secrets to show who runs this copy.")
     with right:
         st.markdown(f"**:material/home_work: Group {group_no} members**")
-        st.dataframe(pd.DataFrame(member_rows(owner_id)), hide_index=True, width="stretch",
+        st.dataframe(pd.DataFrame(member_rows(owner_id)).drop(columns=["email"]), hide_index=True, width="stretch",
                      column_config={"": st.column_config.TextColumn(width="small")})
 top = st.container()
 with top:
@@ -470,7 +488,8 @@ with tabs[1]:
         if executions:
             df = pd.DataFrame(executions)
             df["trigger"] = df["name"].map(lambda n: "manual" if n.startswith("manual-") else "scheduled / console")
-            table(df[["name", "trigger", "status", "started", "seconds"]], height=260)
+            df["run"] = df["name"].map(lambda n: n if n.startswith("manual-") else n[:8])
+            table(df[["started", "trigger", "status", "seconds", "run"]], height=260)
         else:
             st.info("No runs yet.")
 
@@ -951,7 +970,7 @@ def history_rows(limit):
             note = str(cause)[:120]
         rows.append({
             "started": run["started"],
-            "trigger": "manual" if run["name"].startswith("manual-") else "scheduled",
+            "trigger": "manual" if run["name"].startswith("manual-") else "auto",
             "status": run["status"],
             "took": f"{run['seconds']:.0f}s" if run["seconds"] else "",
             **step_cells(steps),
@@ -977,15 +996,17 @@ with tabs[9]:
             st.info("No runs yet.")
             return
         df = pd.DataFrame(rows)
-        m = st.columns(4)
-        m[0].metric("Runs", len(df), border=True)
-        m[1].metric("Succeeded", int((df["status"] == "SUCCEEDED").sum()), border=True)
-        m[2].metric("Failed", int(df["status"].isin(["FAILED", "TIMED_OUT", "ABORTED"]).sum()), border=True)
-        m[3].metric("Scheduled / manual", f"{int((df['trigger'] == 'scheduled').sum())} / {int((df['trigger'] == 'manual').sum())}",
-                    border=True)
+        ok = int((df["status"] == "SUCCEEDED").sum())
+        failed = int(df["status"].isin(["FAILED", "TIMED_OUT", "ABORTED"]).sum())
+        st.markdown(f"**{len(df)}** runs · :green[**{ok}** succeeded] · :red[**{failed}** failed] · "
+                    f"**{int((df['trigger'] == 'auto').sum())}** auto / **{int((df['trigger'] == 'manual').sum())}** manual")
         df["status"] = df["status"].map(lambda s: f"{STEP_MARK.get(s, '')} {s.title().replace('_', ' ')}")
-        table(df, height=min(80 + 35 * len(df), 720), column_config={
-            "started": st.column_config.TextColumn("started (UTC)"),
+        table(df, column_config={
+            "started": st.column_config.TextColumn("started (UTC)", width="small"),
+            "trigger": st.column_config.TextColumn("via", width="small"),
+            "status": st.column_config.TextColumn(width="small"),
+            "rows after": st.column_config.TextColumn("rows", width="small"),
+            "new rows": st.column_config.TextColumn("new", width="small"),
             "took": st.column_config.TextColumn(width="small"),
             **{name: st.column_config.TextColumn(width="small") for name in STEPS},
             "note": st.column_config.TextColumn(width="medium"),

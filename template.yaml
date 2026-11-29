@@ -25,7 +25,6 @@ Conditions:
 
 Globals:
   Function:
-    PackageType: Image
     Architectures: [x86_64]
     MemorySize: 1024
     Timeout: 120
@@ -61,6 +60,7 @@ Resources:
   GenerateBatchFunction:
     Type: AWS::Serverless::Function
     Properties:
+      PackageType: Image
       FunctionName: !Sub ${Prefix}-generate-batch
       Description: Writes a small batch of new listings into incoming/
       ImageConfig:
@@ -86,6 +86,7 @@ Resources:
   IngestFunction:
     Type: AWS::Serverless::Function
     Properties:
+      PackageType: Image
       FunctionName: !Sub ${Prefix}-ingest
       Description: Validates files in incoming/ and appends them to the curated dataset
       ImageConfig:
@@ -111,6 +112,7 @@ Resources:
   PreprocessFunction:
     Type: AWS::Serverless::Function
     Properties:
+      PackageType: Image
       FunctionName: !Sub ${Prefix}-preprocess
       Description: Summary stats, missing values, median imputation, min-max scaling
       ImageConfig:
@@ -136,6 +138,7 @@ Resources:
   EdaFunction:
     Type: AWS::Serverless::Function
     Properties:
+      PackageType: Image
       FunctionName: !Sub ${Prefix}-eda
       Description: Correlations, binning, encoding, feature importance and charts
       MemorySize: 2048

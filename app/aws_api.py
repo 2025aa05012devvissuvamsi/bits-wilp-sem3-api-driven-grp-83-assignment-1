@@ -228,8 +228,9 @@ class PipelineApi:
         return rows
 
     def report_runs(self):
-        resp = self.s3.list_objects_v2(Bucket=self.bucket, Prefix="reports/", Delimiter="/")
-        runs = [p["Prefix"].split("/")[1] for p in resp.get("CommonPrefixes", [])]
+        # only finished runs: eda.json is the last file a run writes
+        keys = self.list_keys("reports/")
+        runs = {k.split("/")[1] for k in keys if k.endswith("/eda.json")}
         return sorted(runs, reverse=True)
 
     def latest_run_id(self):

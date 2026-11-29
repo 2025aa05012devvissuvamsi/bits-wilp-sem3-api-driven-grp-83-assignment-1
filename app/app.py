@@ -23,7 +23,7 @@ import aws_api  # noqa: E402
 from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError  # noqa: E402
 from streamlit import config as st_config  # noqa: E402
 from aws_api import PipelineApi  # noqa: E402
-from api_catalog import REQUESTS, RUN_SEQUENCE, build, postman_collection, postman_environment, send  # noqa: E402
+from api_catalog import REQUESTS, build, postman_collection, postman_environment, send  # noqa: E402
 from sample_data import SAMPLE_TYPES, sample_rows, to_csv  # noqa: E402
 
 STEPS = ["GenerateBatch", "Ingest", "Preprocess", "EDA"]
@@ -306,7 +306,9 @@ with st.sidebar:
 
 st.title("House Price Data Pipeline")
 st.caption("Ingest → pre-process → explore, automated on AWS · Group 83")
-show_notice()
+top = st.container()
+with top:
+    show_notice()
 
 executions = fetch("executions")
 run_id = fetch("latest_run_id")
@@ -362,7 +364,8 @@ def run_outcome(run, steps):
     return "error", f"Pipeline run {run['status'].lower().replace('_', ' ')}{where}: {reason}"
 
 
-active_run()
+with top:
+    active_run()
 
 tabs = st.tabs([
     ":material/flag: Walkthrough",
@@ -817,17 +820,11 @@ def pretty(body):
 
 
 with tabs[7]:
-    st.caption("The project is built on AWS service APIs. Here is what gets called during a run "
-               "and how to call the same APIs yourself.")
-    sub = st.tabs(["During a pipeline run", "Try it", "Use in Postman"])
+    st.caption("The project is built on AWS service APIs. Send the same requests the app uses, "
+               "or import them into Postman.")
+    sub = st.tabs(["Try it", "Use in Postman"])
 
     with sub[0]:
-        st.markdown("**One run, step by step**")
-        seq = pd.DataFrame(RUN_SEQUENCE, columns=["who calls", "API", "what for"])
-        seq.insert(0, "#", range(1, len(seq) + 1))
-        table(seq, height=560)
-
-    with sub[1]:
         variables = api_variables()
         names = [r["name"] for r in REQUESTS]
         choice = st.selectbox("Request", names)
@@ -855,7 +852,7 @@ with tabs[7]:
             text, lang = pretty(resp_body)
             st.code(text[:20000], language=lang)
 
-    with sub[2]:
+    with sub[1]:
         variables = api_variables()
         st.markdown(
             "1. Install **Postman** (desktop app or postman.com in the browser).\n"

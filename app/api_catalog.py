@@ -13,27 +13,6 @@ from botocore.auth import S3SigV4Auth, SigV4Auth
 from botocore.awsrequest import AWSRequest
 from botocore.credentials import Credentials
 
-# what happens inside one pipeline run, in order
-RUN_SEQUENCE = [
-    ("EventBridge Scheduler (or the Run button)", "states:StartExecution", "Starts the workflow, every 2 minutes or on demand"),
-    ("Step Functions", "lambda:Invoke → generate-batch", "Runs step 1"),
-    ("generate-batch Lambda", "s3:GetObject raw/train.csv, curated/housing.csv", "Reads the Kaggle rows to sample from and the current size"),
-    ("generate-batch Lambda", "s3:PutObject incoming/batch_<run>.csv", "Writes 25 simulated listings"),
-    ("Step Functions", "lambda:Invoke → ingest", "Runs step 2"),
-    ("ingest Lambda", "s3:ListObjectsV2 incoming/", "Finds files waiting to be loaded"),
-    ("ingest Lambda", "s3:GetObject + s3:PutObject curated/housing.csv", "Validates files and appends good rows"),
-    ("ingest Lambda", "s3:CopyObject + s3:DeleteObject", "Moves files to incoming/processed/ or rejected/"),
-    ("Step Functions", "lambda:Invoke → preprocess", "Runs step 3"),
-    ("preprocess Lambda", "s3:GetObject curated/ → s3:PutObject processed/, reports/<run>/preprocess.json",
-     "Stats, missing values, imputation, scaling"),
-    ("Step Functions", "lambda:Invoke → eda", "Runs step 4"),
-    ("eda Lambda", "s3:GetObject processed/ → s3:PutObject reports/<run>/charts/*.png, eda.json, latest.json",
-     "Correlations, binning, encoding, feature importance, charts"),
-    ("Every Lambda", "cloudwatch:PutMetricData", "Rows, new rows, rejected files, missing cells, charts"),
-    ("Lambda service", "logs:PutLogEvents", "Every log line, as JSON, into /aws/lambda/grp83-housing-*"),
-    ("CloudWatch", "Alarm on states ExecutionsFailed", "Turns red if a run fails"),
-]
-
 def _sfn(target, body):
     return {"method": "POST", "service": "states", "url": "https://states.{{region}}.amazonaws.com/",
             "headers": {"Content-Type": "application/x-amz-json-1.0", "X-Amz-Target": f"AWSStepFunctions.{target}"},

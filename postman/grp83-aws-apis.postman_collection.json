@@ -1,0 +1,963 @@
+{
+  "info": {
+    "name": "Group 83 - House price pipeline AWS APIs",
+    "description": "AWS service APIs used by the pipeline and the app. Set accessKey and secretKey in a Postman environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Step Functions \u00b7 DescribeStateMachine",
+      "request": {
+        "method": "POST",
+        "description": "Workflow definition (the flow)",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.DescribeStateMachine"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateMachineArn\": \"{{stateMachineArn}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step Functions \u00b7 ListExecutions",
+      "request": {
+        "method": "POST",
+        "description": "Recent runs",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.ListExecutions"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateMachineArn\": \"{{stateMachineArn}}\",\n  \"maxResults\": 5\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step Functions \u00b7 DescribeExecution",
+      "request": {
+        "method": "POST",
+        "description": "One run: status, input, output",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.DescribeExecution"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"executionArn\": \"{{executionArn}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step Functions \u00b7 GetExecutionHistory",
+      "request": {
+        "method": "POST",
+        "description": "Step-by-step trace of a run",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.GetExecutionHistory"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"executionArn\": \"{{executionArn}}\",\n  \"maxResults\": 20\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step Functions \u00b7 StartExecution",
+      "request": {
+        "method": "POST",
+        "description": "Starts a real pipeline run",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.StartExecution"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateMachineArn\": \"{{stateMachineArn}}\",\n  \"input\": \"{\\\"trigger\\\": \\\"api-client\\\"}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CloudFormation \u00b7 DescribeStacks",
+      "request": {
+        "method": "GET",
+        "description": "Deployment status and outputs (XML)",
+        "header": [],
+        "url": "https://cloudformation.{{region}}.amazonaws.com/?Action=DescribeStacks&StackName={{stackName}}&Version=2010-05-15",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "cloudformation",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CloudFormation \u00b7 ListStackResources",
+      "request": {
+        "method": "GET",
+        "description": "Every deployed resource (XML)",
+        "header": [],
+        "url": "https://cloudformation.{{region}}.amazonaws.com/?Action=ListStackResources&StackName={{stackName}}&Version=2010-05-15",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "cloudformation",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EventBridge Scheduler \u00b7 GetSchedule",
+      "request": {
+        "method": "GET",
+        "description": "The every-2-minutes schedule",
+        "header": [],
+        "url": "https://scheduler.{{region}}.amazonaws.com/schedules/{{scheduleName}}",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "scheduler",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lambda \u00b7 GetFunction",
+      "request": {
+        "method": "GET",
+        "description": "How the EDA step is deployed",
+        "header": [],
+        "url": "https://lambda.{{region}}.amazonaws.com/2015-03-31/functions/{{functionName}}",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "lambda",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S3 \u00b7 ListObjectsV2",
+      "request": {
+        "method": "GET",
+        "description": "Report files in the bucket (XML)",
+        "header": [],
+        "url": "https://{{bucket}}.s3.{{region}}.amazonaws.com/?list-type=2&prefix=reports%2F&max-keys=10",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "s3",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CloudWatch Logs \u00b7 DescribeLogGroups",
+      "request": {
+        "method": "POST",
+        "description": "Log groups of the 4 steps",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.1"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "Logs_20140328.DescribeLogGroups"
+          }
+        ],
+        "url": "https://logs.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "logs",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"logGroupNamePrefix\": \"/aws/lambda/grp83-housing\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CloudWatch Logs \u00b7 GetLogEvents",
+      "request": {
+        "method": "POST",
+        "description": "Latest log lines from the EDA step",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.1"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "Logs_20140328.GetLogEvents"
+          }
+        ],
+        "url": "https://logs.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "logs",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"logGroupName\": \"/aws/lambda/{{functionName}}\",\n  \"logStreamName\": \"{{logStreamName}}\",\n  \"limit\": 10,\n  \"startFromHead\": false\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CloudWatch \u00b7 DescribeAlarms",
+      "request": {
+        "method": "GET",
+        "description": "Failed-run alarm state (XML)",
+        "header": [],
+        "url": "https://monitoring.{{region}}.amazonaws.com/?Action=DescribeAlarms&AlarmNamePrefix=grp83&Version=2010-08-01",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "monitoring",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error \u00b7 state machine that doesn't exist",
+      "request": {
+        "method": "POST",
+        "description": "Expect 400 StateMachineDoesNotExist",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.DescribeStateMachine"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateMachineArn\": \"arn:aws:states:{{region}}:{{accountId}}:stateMachine:does-not-exist\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error \u00b7 function that doesn't exist",
+      "request": {
+        "method": "GET",
+        "description": "Expect 404 ResourceNotFoundException",
+        "header": [],
+        "url": "https://lambda.{{region}}.amazonaws.com/2015-03-31/functions/grp83-housing-missing",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "lambda",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([404]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error \u00b7 schedule that doesn't exist",
+      "request": {
+        "method": "GET",
+        "description": "Expect 404 ResourceNotFoundException",
+        "header": [],
+        "url": "https://scheduler.{{region}}.amazonaws.com/schedules/no-such-schedule",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "{{secretKey}}",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "scheduler",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([404]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error \u00b7 wrong secret key",
+      "request": {
+        "method": "POST",
+        "description": "Expect 400/403, the signature doesn't match",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-amz-json-1.0"
+          },
+          {
+            "key": "X-Amz-Target",
+            "value": "AWSStepFunctions.ListExecutions"
+          }
+        ],
+        "url": "https://states.{{region}}.amazonaws.com/",
+        "auth": {
+          "type": "awsv4",
+          "awsv4": [
+            {
+              "key": "accessKey",
+              "value": "{{accessKey}}",
+              "type": "string"
+            },
+            {
+              "key": "secretKey",
+              "value": "wrong-secret-key",
+              "type": "string"
+            },
+            {
+              "key": "region",
+              "value": "{{region}}",
+              "type": "string"
+            },
+            {
+              "key": "service",
+              "value": "states",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateMachineArn\": \"{{stateMachineArn}}\",\n  \"maxResults\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 403]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "region",
+      "value": "ap-southeast-2"
+    },
+    {
+      "key": "accountId",
+      "value": "317599963733"
+    },
+    {
+      "key": "stackName",
+      "value": "grp83-housing-pipeline"
+    },
+    {
+      "key": "stateMachineArn",
+      "value": "arn:aws:states:ap-southeast-2:317599963733:stateMachine:grp83-housing-pipeline"
+    },
+    {
+      "key": "executionArn",
+      "value": "arn:aws:states:ap-southeast-2:317599963733:execution:grp83-housing-pipeline:manual-20261129T092628"
+    },
+    {
+      "key": "scheduleName",
+      "value": "grp83-housing-every-2-min"
+    },
+    {
+      "key": "functionName",
+      "value": "grp83-housing-eda"
+    },
+    {
+      "key": "bucket",
+      "value": "grp83-housing-data-317599963733"
+    },
+    {
+      "key": "logStreamName",
+      "value": "2026/11/29/grp83-housing-eda[$LATEST]ab8e66760a144da0bf184051f4ac1dcb"
+    }
+  ]
+}

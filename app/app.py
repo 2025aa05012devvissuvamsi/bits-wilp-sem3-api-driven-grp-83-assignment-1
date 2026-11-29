@@ -24,7 +24,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError, NoCredenti
 from streamlit import config as st_config  # noqa: E402
 from aws_api import PipelineApi  # noqa: E402
 from api_catalog import REQUESTS, RUN_SEQUENCE, build, postman_collection, postman_environment, send  # noqa: E402
-from sample_data import sample_rows, to_csv  # noqa: E402
+from sample_data import SAMPLE_TYPES, sample_rows, to_csv  # noqa: E402
 
 STEPS = ["GenerateBatch", "Ingest", "Preprocess", "EDA"]
 STATUS_COLOR = {"SUCCEEDED": "green", "FAILED": "red", "RUNNING": "orange", "ABORTED": "gray", "TIMED_OUT": "red"}
@@ -241,6 +241,18 @@ def do_upload(file, run_after=False, after=None):
     st.rerun()
 
 
+def sample_download(key, primary=False):
+    raw = pd.read_csv(io.BytesIO(fetch_bytes("raw/train.csv")))
+    a, b = st.columns([2, 1])
+    kind = a.selectbox("Sample type", list(SAMPLE_TYPES), format_func=SAMPLE_TYPES.get, key=f"kind_{key}",
+                       help="'Similar' keeps the same relationships as the Kaggle data. "
+                            "'Market shift' makes price follow living area, so correlations visibly change.")
+    rows = b.number_input("Rows", min_value=20, max_value=2000, value=500, step=50, key=f"rows_{key}")
+    st.download_button(f"Download sample ({rows} random rows)", to_csv(sample_rows(raw, rows, kind)),
+                       f"housing_{kind}_{rows}.csv", icon=":material/download:", width="stretch",
+                       type="primary" if primary else "secondary", key=f"dl_{key}")
+
+
 def reset_panel(key):
     st.markdown("Removes all added rows, processed data and incoming/rejected files. "
                 "The original 1,460 Kaggle rows stay; the next run starts from them.")
@@ -422,11 +434,10 @@ def latest_run_view(scheduled_only):
 
 
 def upload_step(key, step_no):
-    raw = pd.read_csv(io.BytesIO(fetch_bytes("raw/train.csv")))
     a, b = st.columns(2)
-    a.download_button("Download sample (20 random rows)", to_csv(sample_rows(raw, 20)), f"housing_sample_{key}.csv",
-                      icon=":material/download:", width="stretch", key=f"dl_{key}")
-    file = b.file_uploader("Upload it back", type="csv", key=f"up_{key}", label_visibility="collapsed")
+    with a:
+        sample_download(key)
+    file = b.file_uploader("Upload it back", type="csv", key=f"up_{key}")
     if file is not None:
         if st.button(f"Upload {file.name}", icon=":material/cloud_upload:", key=f"send_{key}"):
             do_upload(file, after=lambda: mark_done(step_no))
@@ -463,16 +474,16 @@ with tabs[0]:
                    "Then look at the Dashboard, Pre-processing and EDA tabs.", is_done(3)):
         watch_latest("manual")
 
-    with step_card(4, "Add new listings", "Download a sample of 20 random listings and upload it back. "
-                   "It waits in incoming/ until the next run.", is_done(4)):
+    with step_card(4, "Add new listings", "Download a sample of random listings (500 by default) and upload it back. "
+                   "Pick 'Market shift' to see the correlations change clearly. It waits in incoming/ until the next run.", is_done(4)):
         upload_step("a", 4)
 
     with step_card(5, "Run the pipeline again", "The run picks up your file, validates it and appends the rows.", is_done(5)):
         if st.button("Run pipeline now", icon=":material/play_arrow:", type="primary", key="g_run2"):
             start_run(after=lambda: mark_done(5))
 
-    with step_card(6, "Check the results", "Row count should go up by 20 (plus 25 if simulated batches are on). "
-                   "Pre-processing, EDA, Analysis and Reports now reflect the new data.", is_done(6)):
+    with step_card(6, "Check the results", "Row count goes up by the rows you uploaded (plus 25 if simulated batches are on). "
+                   "Then open EDA → Correlations and compare with the previous run.", is_done(6)):
         watch_latest("results")
 
     st.markdown("#### Part B · automatic run")
@@ -643,6 +654,27 @@ with tabs[4]:
             b.dataframe(pd.Series(eda["correlation_ratio_with_price"], name="eta").head(12), width="stretch")
             c.markdown("**Strongest numeric pairs**")
             c.dataframe(pd.Series(eda["strongest_numeric_pairs"], name="r"), width="stretch")
+
+            earlier = [r for r in fetch("report_runs") if r != run_id]
+            if earlier:
+                st.markdown("**How correlations changed**")
+                base = st.selectbox("Compare latest run with", earlier, key="compare_run",
+                                    help="Pick the run from before your upload")
+                old = fetch_report(base, "eda.json")
+                x, y = st.columns(2)
+                for col, key, label in [(x, "pearson_with_price", "Numeric vs price (r)"),
+                                        (y, "correlation_ratio_with_price", "Categorical vs price (eta)")]:
+                    now, before = pd.Series(eda[key]), pd.Series(old[key])
+                    feats = list(dict.fromkeys(list(now.index[:10]) + list(before.index[:10])))
+                    cmp = pd.DataFrame({"before": before.reindex(feats), "now": now.reindex(feats)})
+                    cmp["change"] = cmp["now"] - cmp["before"]
+                    cmp = cmp.sort_values("now", ascending=False, key=abs)
+                    col.markdown(f"{label} · {old['rows']:,} → {eda['rows']:,} rows")
+                    col.dataframe(cmp, width="stretch", column_config={
+                        "before": st.column_config.NumberColumn(format="%.3f"),
+                        "now": st.column_config.NumberColumn(format="%.3f"),
+                        "change": st.column_config.NumberColumn(format="%+.3f"),
+                    })
             st.image(fetch_bytes(f"reports/{run_id}/charts/bi_corr_heatmap.png"), width=700)
         with sub[1]:
             a, b = st.columns(2)
@@ -705,11 +737,10 @@ with tabs[6]:
     raw = pd.read_csv(io.BytesIO(fetch_bytes("raw/train.csv")))
 
     st.subheader("1. Get the template")
-    st.caption(f"Same {raw.shape[1]} columns as the Kaggle file. The sample has 20 randomly generated listings "
-               "(new ones every time you download).")
-    a, b, _ = st.columns([1, 1, 2])
-    a.download_button("Template with 20 sample rows", to_csv(sample_rows(raw, 20)), "housing_template_sample.csv",
-                      icon=":material/download:", type="primary", width="stretch")
+    st.caption(f"Same {raw.shape[1]} columns as the Kaggle file. Samples are randomly generated every time you download.")
+    a, b = st.columns([2, 1])
+    with a:
+        sample_download("upload_tab", primary=True)
     b.download_button("Empty template (headers only)", to_csv(raw.head(0)), "housing_template_empty.csv",
                       icon=":material/download:", width="stretch")
 

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Group 83 - House price pipeline AWS APIs",
-    "description": "AWS service APIs used by the pipeline and the app. Set accessKey and secretKey in a Postman environment.",
+    "description": "AWS service APIs used by the pipeline and the app. Set accessKey and secretKey in a Postman environment. Fill accountId, bucket, stateMachineArn, executionArn and logStreamName in the collection variables, or download a pre-filled copy from the app (APIs \u2192 Use in Postman).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -929,7 +929,7 @@
     },
     {
       "key": "accountId",
-      "value": "317599963733"
+      "value": ""
     },
     {
       "key": "stackName",
@@ -937,11 +937,11 @@
     },
     {
       "key": "stateMachineArn",
-      "value": "arn:aws:states:ap-southeast-2:317599963733:stateMachine:grp83-housing-pipeline"
+      "value": ""
     },
     {
       "key": "executionArn",
-      "value": "arn:aws:states:ap-southeast-2:317599963733:execution:grp83-housing-pipeline:manual-20261129T092628"
+      "value": ""
     },
     {
       "key": "scheduleName",
@@ -953,11 +953,11 @@
     },
     {
       "key": "bucket",
-      "value": "grp83-housing-data-317599963733"
+      "value": ""
     },
     {
       "key": "logStreamName",
-      "value": "2026/11/29/grp83-housing-eda[$LATEST]ab8e66760a144da0bf184051f4ac1dcb"
+      "value": ""
     }
   ]
 }

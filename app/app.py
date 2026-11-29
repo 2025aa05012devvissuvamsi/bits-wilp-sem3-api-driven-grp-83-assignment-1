@@ -421,17 +421,6 @@ with tabs[0]:
 
     latest_flow()
 
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Dataset size over recent runs**")
-        history = [{"run": r, "rows": fetch_report(r, "eda.json")["rows"]} for r in reversed(fetch("report_runs")[:15])]
-        if history:
-            st.line_chart(pd.DataFrame(history).set_index("run"), y_label="rows", height=240)
-    with right:
-        st.markdown("**What drives price** (feature importance, latest run)")
-        if eda:
-            fi = pd.Series(eda["feature_importance"]).head(8).sort_values()
-            st.bar_chart(fi, horizontal=True, height=240, x_label="importance")
 
 
 

@@ -97,7 +97,7 @@ Before recording: turn **simulated batches off** in the sidebar, and keep the AW
 | 6 | Add data and compare (2 min) | Upload data: download **500 rows, Market shift** → upload → **Upload and run now**, then EDA → Correlations → compare with the previous run | 1.2, 1.4 |
 | 7 | EDA charts (1 min) | App → EDA (binning, encoding, feature importance, charts) | 1.4 |
 | 8 | Every 2 minutes (2 min) | Upload another sample with **Upload** only → sidebar **Auto-run** on → open **History** and wait for the scheduled run to appear → auto-run off | 1.5 |
-| 9 | Logs and cloud dashboard (1 min) | AWS → CloudWatch → Dashboards → `grp83-housing-pipeline`; app Dashboard log panel; History tab | 1.5 |
+| 9 | Logs and cloud dashboard (1 min) | AWS → CloudWatch → Dashboards → `grp83-housing-pipeline`; app → AWS resources → CloudWatch; History tab | 1.5 |
 | 10 | APIs (1-2 min) | App → APIs → Try it (one 200, one 404); Postman collection run | 3.1-3.3 |
 | 11 | Wrap up (20 s) | | |
 

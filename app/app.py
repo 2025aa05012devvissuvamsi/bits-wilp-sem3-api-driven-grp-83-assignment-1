@@ -90,7 +90,7 @@ def table(rows, height=None, **kwargs):
     st.dataframe(df, hide_index=True, width="stretch", **kwargs)
 
 
-def logs_panel(key, group=None, title="Latest activity", limit=20):
+def logs_panel(key, group=None, title="Latest log lines", limit=20):
     """Top-N newest log lines with a refresh button that only reloads this panel."""
     @st.fragment
     def panel():
@@ -403,9 +403,23 @@ with tabs[0]:
     k4.metric("Avg run time", f"{sum(durations) / len(durations):.0f}s" if durations else "-", border=True)
     k5.metric("Auto-run", schedule["state"].title(), schedule["expression"], delta_color="off", border=True)
 
-    st.markdown("**Latest run**")
-    last_steps = {s["step"]: s["status"] for s in fetch("execution_steps", last["arn"])} if last else {}
-    flow_chart(last_steps)
+    live_flow = schedule["state"] == "ENABLED" or bool(st.session_state.get("active_run"))
+
+    @st.fragment(run_every="5s" if live_flow else None)
+    def latest_flow():
+        # read straight from step functions so the diagram follows a run while it is in progress
+        runs = api.executions(1)
+        if not runs:
+            st.caption("No runs yet.")
+            return
+        run = runs[0]
+        trigger = "manual run" if run["name"].startswith("manual-") else "scheduled run"
+        st.markdown(f"**Latest run** · {badge(run['status'])} · started {fmt_time(run['started'])} UTC"
+                    + (f" · {run['seconds']:.0f}s" if run["seconds"] else ""))
+        steps = {s["step"]: s["status"] for s in api.execution_steps(run["arn"])}
+        flow_chart(steps, trigger=f"{trigger}\\n{fmt_time(run['started'])[-8:]}")
+
+    latest_flow()
 
     left, right = st.columns(2)
     with left:
@@ -419,7 +433,6 @@ with tabs[0]:
             fi = pd.Series(eda["feature_importance"]).head(8).sort_values()
             st.bar_chart(fi, horizontal=True, height=240, x_label="importance")
 
-    logs_panel("dash")
 
 
 # pipeline

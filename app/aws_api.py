@@ -239,8 +239,14 @@ class PipelineApi:
         except self.s3.exceptions.NoSuchKey:
             return None
 
+    def key_exists(self, key):
+        return bool(self.s3.list_objects_v2(Bucket=self.bucket, Prefix=key, MaxKeys=1).get("KeyCount"))
+
     def curated_exists(self):
-        return bool(self.s3.list_objects_v2(Bucket=self.bucket, Prefix="curated/housing.csv", MaxKeys=1).get("KeyCount"))
+        return self.key_exists("curated/housing.csv")
+
+    def raw_exists(self):
+        return self.key_exists("raw/train.csv")
 
     def reset_dataset(self, clear_reports=False):
         """Back to the original Kaggle rows: drops curated/processed data and all incoming/rejected files.

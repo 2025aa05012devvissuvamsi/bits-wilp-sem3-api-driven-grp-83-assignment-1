@@ -19,6 +19,11 @@ Parameters:
     Type: String
     Default: ""
     Description: Optional, gets an email when a pipeline run fails
+  KaggleApiToken:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Kaggle API token, used once to download train.csv into raw/ on the first run
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
@@ -33,6 +38,7 @@ Globals:
         DATA_BUCKET: !Ref DataBucket
         METRICS_NAMESPACE: Grp83/HousingPipeline
         SYNTHETIC_ENABLED: !Ref SyntheticBatches
+        KAGGLE_CONFIG_DIR: /tmp/kaggle
 
 Resources:
   DataBucket:
@@ -62,6 +68,9 @@ Resources:
     Properties:
       PackageType: Image
       FunctionName: !Sub ${Prefix}-generate-batch
+      Environment:
+        Variables:
+          KAGGLE_API_TOKEN: !Ref KaggleApiToken
       Description: Writes a small batch of new listings into incoming/
       ImageConfig:
         Command: ["pipeline.handlers.generate_handler"]
@@ -88,6 +97,9 @@ Resources:
     Properties:
       PackageType: Image
       FunctionName: !Sub ${Prefix}-ingest
+      Environment:
+        Variables:
+          KAGGLE_API_TOKEN: !Ref KaggleApiToken
       Description: Validates files in incoming/ and appends them to the curated dataset
       ImageConfig:
         Command: ["pipeline.handlers.ingest_handler"]
@@ -231,6 +243,48 @@ Resources:
         - Protocol: email
           Endpoint: !Ref AlertEmail
 
+  # attach this to the IAM user whose keys the hosted Streamlit app uses
+  AppUserPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Least-privilege access for the Streamlit app to this pipeline only
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:ListStackResources]
+            Resource: !Ref AWS::StackId
+          - Effect: Allow
+            Action: [states:DescribeStateMachine, states:ListExecutions, states:StartExecution]
+            Resource: !Ref PipelineStateMachine
+          - Effect: Allow
+            Action: [states:DescribeExecution, states:GetExecutionHistory]
+            Resource: !Sub arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:${Prefix}-pipeline:*
+          - Effect: Allow
+            Action: [scheduler:GetSchedule, scheduler:UpdateSchedule]
+            Resource: !Sub arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/${Prefix}-every-2-min
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/${AWS::StackName}-*
+            Condition:
+              StringEquals:
+                iam:PassedToService: scheduler.amazonaws.com
+          - Effect: Allow
+            Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:UpdateFunctionConfiguration]
+            Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Prefix}-*
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt DataBucket.Arn
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+            Resource: !Sub ${DataBucket.Arn}/*
+          - Effect: Allow
+            Action: [logs:DescribeLogStreams, logs:GetLogEvents, logs:FilterLogEvents]
+            Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Prefix}-*:*
+          - Effect: Allow
+            Action: [logs:DescribeLogGroups, cloudwatch:DescribeAlarms]
+            Resource: "*"
+
   Dashboard:
     Type: AWS::CloudWatch::Dashboard
     Properties:
@@ -344,6 +398,9 @@ Resources:
         }
 
 Outputs:
+  AppPolicyArn:
+    Description: Attach to the IAM user used by the hosted Streamlit app
+    Value: !Ref AppUserPolicy
   DataBucketName:
     Value: !Ref DataBucket
   StateMachineArn:

@@ -242,6 +242,9 @@ def do_upload(file, run_after=False, after=None):
 
 
 def sample_download(key, primary=False):
+    if not fetch("raw_exists"):
+        st.info("The Kaggle data isn't in S3 yet. It is downloaded automatically on the first pipeline run, run it once and come back.", icon=":material/cloud_download:")
+        return
     raw = pd.read_csv(io.BytesIO(fetch_bytes("raw/train.csv")))
     a, b = st.columns([2, 1])
     kind = a.selectbox("Sample type", list(SAMPLE_TYPES), format_func=SAMPLE_TYPES.get, key=f"kind_{key}",
@@ -368,7 +371,6 @@ with top:
     active_run()
 
 tabs = st.tabs([
-    ":material/flag: Walkthrough",
     ":material/dashboard: Dashboard",
     ":material/account_tree: Pipeline",
     ":material/cleaning_services: Pre-processing",
@@ -378,139 +380,13 @@ tabs = st.tabs([
     ":material/api: APIs",
     ":material/cloud: AWS resources",
     ":material/info: About",
+    ":material/history: History",
 ])
-
-
-# walkthrough
-
-def step_card(n, title, text, done=False):
-    box = st.container(border=True)
-    mark = " :green[:material/check_circle: done]" if done else ""
-    box.markdown(f"##### {n}. {title}{mark}")
-    box.caption(text)
-    return box
-
-
-def mark_done(n):
-    st.session_state.setdefault("guide_done", set()).add(n)
-
-
-def is_done(n):
-    return n in st.session_state.get("guide_done", set())
-
-
-def run_steps_row(execution):
-    steps = {s["step"]: s for s in api.execution_steps(execution["arn"])}
-    cols = st.columns(len(STEPS))
-    for col, name in zip(cols, STEPS):
-        s = steps.get(name)
-        status = s["status"] if s else "PENDING"
-        secs = f" · {s['seconds']}s" if s and s["seconds"] else ""
-        col.markdown(f"**{name}**  \n{badge(status)}{secs}")
-
-
-def watch_latest(key, scheduled_only=False):
-    if scheduled_only:
-        every = "10s" if schedule["state"] == "ENABLED" else None
-    else:
-        every = "5s" if st.session_state.get("active_run") else None
-    st.fragment(run_every=every)(latest_run_view)(scheduled_only)
-
-
-def latest_run_view(scheduled_only):
-    runs = api.executions(10)
-    if scheduled_only:
-        runs = [r for r in runs if not r["name"].startswith("manual-")]
-    if not runs:
-        st.caption("No run yet. Waiting...")
-        return
-    run = runs[0]
-    trigger = "manual" if run["name"].startswith("manual-") else "scheduled"
-    st.markdown(f"Latest {trigger} run `{run['name']}` {badge(run['status'])} · started {fmt_time(run['started'])}")
-    run_steps_row(run)
-    if run["status"] == "SUCCEEDED":
-        out = api.execution(run["arn"])["output"].get("ingest", {})
-        if out:
-            st.caption(f"Dataset now **{out['total_rows']:,}** rows · {out['new_rows']} new · "
-                       f"accepted {', '.join(out['accepted']) or 'none'}"
-                       + (f" · rejected {len(out['rejected'])}" if out.get("rejected") else ""))
-
-
-def upload_step(key, step_no):
-    a, b = st.columns(2)
-    with a:
-        sample_download(key)
-    file = b.file_uploader("Upload it back", type="csv", key=f"up_{key}")
-    if file is not None:
-        if st.button(f"Upload {file.name}", icon=":material/cloud_upload:", key=f"send_{key}"):
-            do_upload(file, after=lambda: mark_done(step_no))
-
-
-with tabs[0]:
-    st.subheader("Guided demo")
-    st.caption("Follow the steps in order. Every button calls AWS directly (S3, Step Functions, EventBridge Scheduler).")
-
-    waiting = [k for k in fetch("list_keys", "incoming/") if not k.startswith("incoming/processed/")]
-    s = st.columns(4)
-    s[0].metric("Dataset", "reset" if not fetch("curated_exists") else "in use", border=True)
-    s[1].metric("Files waiting", len(waiting), border=True)
-    s[2].metric("Simulated batches", "on" if fetch("synthetic_enabled") else "off", border=True)
-    s[3].metric("Auto-run", schedule["state"].title(), border=True)
-
-    st.markdown("#### Part A · manual runs")
-
-    with step_card(1, "Reset the dataset", "Start clean from the original 1,460 Kaggle rows. "
-                   "Tip: switch simulated batches off so only your uploads add rows.", is_done(1)):
-        c1, c2 = st.columns([1, 2])
-        if c1.button("Reset dataset", icon=":material/restart_alt:", key="g_reset", width="stretch"):
-            do_reset(after=lambda: mark_done(1))
-        syn = fetch("synthetic_enabled")
-        if c2.toggle("Simulated batches", value=syn, key="g_syn") != syn:
-            do_synthetic(not syn)
-
-    with step_card(2, "Run the pipeline manually", "Starts the Step Functions workflow once. "
-                   "It rebuilds the dataset from Kaggle rows and produces a fresh report.", is_done(2)):
-        if st.button("Run pipeline now", icon=":material/play_arrow:", type="primary", key="g_run1"):
-            start_run(after=lambda: mark_done(2))
-
-    with step_card(3, "Watch it run", "Each step turns green as its Lambda finishes (about 30-60 s). "
-                   "Then look at the Dashboard, Pre-processing and EDA tabs.", is_done(3)):
-        watch_latest("manual")
-
-    with step_card(4, "Add new listings", "Download a sample of random listings (500 by default) and upload it back. "
-                   "Pick 'Market shift' to see the correlations change clearly. It waits in incoming/ until the next run.", is_done(4)):
-        upload_step("a", 4)
-
-    with step_card(5, "Run the pipeline again", "The run picks up your file, validates it and appends the rows.", is_done(5)):
-        if st.button("Run pipeline now", icon=":material/play_arrow:", type="primary", key="g_run2"):
-            start_run(after=lambda: mark_done(5))
-
-    with step_card(6, "Check the results", "Row count goes up by the rows you uploaded (plus 25 if simulated batches are on). "
-                   "Then open EDA → Correlations and compare with the previous run.", is_done(6)):
-        watch_latest("results")
-
-    st.markdown("#### Part B · automatic run")
-
-    with step_card(7, "Upload another sample", "Same as step 4, but this time we won't start the run ourselves.", is_done(7)):
-        upload_step("b", 7)
-
-    with step_card(8, "Turn on auto-run and wait", "Enables the EventBridge Scheduler rule (every 2 minutes). "
-                   "Within 2 minutes a scheduled run starts on its own and ingests your file.", is_done(8)):
-        on = schedule["state"] == "ENABLED"
-        if st.button("Disable auto-run" if on else "Enable auto-run",
-                     icon=":material/schedule:", type="secondary" if on else "primary", key="g_sched"):
-            do_schedule(not on, after=(lambda: mark_done(8)) if not on else None)
-        if on:
-            watch_latest("scheduled", scheduled_only=True)
-
-    with step_card(9, "Turn auto-run off", "Once you've seen a scheduled run succeed, switch it off to avoid "
-                   "unnecessary runs (button above or the sidebar toggle).", schedule["state"] == "DISABLED" and is_done(8)):
-        pass
 
 
 # dashboard
 
-with tabs[1]:
+with tabs[0]:
     st.info("**Business problem** · A real-estate firm wants to price homes consistently. Which property features "
             "actually drive sale price? We ingest the Kaggle House Prices data, clean and explore it automatically on AWS, "
             "and keep the analysis up to date as new listings arrive.", icon=":material/lightbulb:")
@@ -548,7 +424,7 @@ with tabs[1]:
 
 # pipeline
 
-with tabs[2]:
+with tabs[1]:
     a, b = st.columns([2, 3])
     with a:
         st.subheader("How it works")
@@ -599,7 +475,7 @@ with tabs[2]:
 
 # pre-processing
 
-with tabs[3]:
+with tabs[2]:
     if not run_id:
         st.info("No completed run yet.")
     else:
@@ -641,7 +517,7 @@ with tabs[3]:
 
 # eda
 
-with tabs[4]:
+with tabs[3]:
     if not run_id:
         st.info("No completed run yet.")
     else:
@@ -709,7 +585,7 @@ with tabs[4]:
 
 # reports
 
-with tabs[5]:
+with tabs[4]:
     runs = fetch("report_runs")
     if not runs:
         st.info("No reports yet.")
@@ -736,52 +612,55 @@ with tabs[5]:
 
 # upload
 
-with tabs[6]:
-    raw = pd.read_csv(io.BytesIO(fetch_bytes("raw/train.csv")))
-
-    st.subheader("1. Get the template")
-    st.caption(f"Same {raw.shape[1]} columns as the Kaggle file. Samples are randomly generated every time you download.")
-    a, b = st.columns([2, 1])
-    with a:
-        sample_download("upload_tab", primary=True)
-    b.download_button("Empty template (headers only)", to_csv(raw.head(0)), "housing_template_empty.csv",
-                      icon=":material/download:", width="stretch")
-
-    st.subheader("2. Upload your file")
-    file = st.file_uploader("CSV with new listings", type="csv")
-    if file is not None:
-        df = pd.read_csv(file)
-        missing = [c for c in raw.columns if c not in df.columns]
-        if missing:
-            st.warning(f"{len(missing)} expected columns are missing (e.g. {', '.join(missing[:4])}). "
-                       "The pipeline will move this file to rejected/.")
-        else:
-            st.success(f"{len(df)} rows · all {raw.shape[1]} columns present · "
-                       f"{int(df.isna().sum().sum())} blank cells will be imputed")
-        st.dataframe(df.head(10), width="stretch")
-        c1, c2, _ = st.columns([1, 1, 2])
-        if c1.button("Upload", icon=":material/cloud_upload:", width="stretch"):
-            do_upload(file)
-        if c2.button("Upload and run now", icon=":material/play_arrow:", type="primary", width="stretch"):
-            do_upload(file, run_after=True)
-
-    st.subheader("3. File status")
-    all_files = pd.DataFrame(fetch("files", "incoming/") + fetch("files", "rejected/"))
-    if all_files.empty:
-        st.caption("No files yet.")
+with tabs[5]:
+    if not fetch("raw_exists"):
+        st.info("The Kaggle data isn't in S3 yet. It is downloaded automatically on the first pipeline run, run it once and come back.", icon=":material/cloud_download:")
     else:
-        all_files["file"] = all_files["key"].str.rsplit("/", n=1).str[-1]
-        all_files["status"] = all_files["key"].map(
-            lambda k: "ingested" if k.startswith("incoming/processed/") else "rejected" if k.startswith("rejected/") else "waiting")
-        all_files["source"] = all_files["file"].map(lambda f: "upload" if f.startswith("upload_") else "auto batch")
-        counts = all_files["status"].value_counts()
-        m = st.columns(3)
-        for col, s in zip(m, ["waiting", "ingested", "rejected"]):
-            col.metric(s.title(), int(counts.get(s, 0)), border=True)
-        show = st.pills("Show", ["waiting", "ingested", "rejected"], selection_mode="multi",
-                        default=["waiting", "ingested", "rejected"])
-        view = all_files[all_files["status"].isin(show or [])].sort_values("modified", ascending=False)
-        table(view[["file", "status", "source", "size_kb", "modified"]].head(50), height=300)
+        raw = pd.read_csv(io.BytesIO(fetch_bytes("raw/train.csv")))
+
+        st.subheader("1. Get the template")
+        st.caption(f"Same {raw.shape[1]} columns as the Kaggle file. Samples are randomly generated every time you download.")
+        a, b = st.columns([2, 1])
+        with a:
+            sample_download("upload_tab", primary=True)
+        b.download_button("Empty template (headers only)", to_csv(raw.head(0)), "housing_template_empty.csv",
+                          icon=":material/download:", width="stretch")
+
+        st.subheader("2. Upload your file")
+        file = st.file_uploader("CSV with new listings", type="csv")
+        if file is not None:
+            df = pd.read_csv(file)
+            missing = [c for c in raw.columns if c not in df.columns]
+            if missing:
+                st.warning(f"{len(missing)} expected columns are missing (e.g. {', '.join(missing[:4])}). "
+                           "The pipeline will move this file to rejected/.")
+            else:
+                st.success(f"{len(df)} rows · all {raw.shape[1]} columns present · "
+                           f"{int(df.isna().sum().sum())} blank cells will be imputed")
+            st.dataframe(df.head(10), width="stretch")
+            c1, c2, _ = st.columns([1, 1, 2])
+            if c1.button("Upload", icon=":material/cloud_upload:", width="stretch"):
+                do_upload(file)
+            if c2.button("Upload and run now", icon=":material/play_arrow:", type="primary", width="stretch"):
+                do_upload(file, run_after=True)
+
+        st.subheader("3. File status")
+        all_files = pd.DataFrame(fetch("files", "incoming/") + fetch("files", "rejected/"))
+        if all_files.empty:
+            st.caption("No files yet.")
+        else:
+            all_files["file"] = all_files["key"].str.rsplit("/", n=1).str[-1]
+            all_files["status"] = all_files["key"].map(
+                lambda k: "ingested" if k.startswith("incoming/processed/") else "rejected" if k.startswith("rejected/") else "waiting")
+            all_files["source"] = all_files["file"].map(lambda f: "upload" if f.startswith("upload_") else "auto batch")
+            counts = all_files["status"].value_counts()
+            m = st.columns(3)
+            for col, s in zip(m, ["waiting", "ingested", "rejected"]):
+                col.metric(s.title(), int(counts.get(s, 0)), border=True)
+            show = st.pills("Show", ["waiting", "ingested", "rejected"], selection_mode="multi",
+                            default=["waiting", "ingested", "rejected"])
+            view = all_files[all_files["status"].isin(show or [])].sort_values("modified", ascending=False)
+            table(view[["file", "status", "source", "size_kb", "modified"]].head(50), height=300)
 
 
 # apis
@@ -819,7 +698,7 @@ def pretty(body):
         return body, "xml"
 
 
-with tabs[7]:
+with tabs[6]:
     st.caption("The project is built on AWS service APIs. Send the same requests the app uses, "
                "or import them into Postman.")
     sub = st.tabs(["Try it", "Use in Postman"])
@@ -884,7 +763,7 @@ with tabs[7]:
 
 # aws resources
 
-with tabs[8]:
+with tabs[7]:
     st.caption("Everything below is read live from the AWS APIs, so no AWS console access is needed.")
     aws = st.tabs(["Overview", "Step Functions", "Lambda", "Scheduler", "S3", "CloudWatch"])
 
@@ -987,6 +866,97 @@ digraph {
 }
 """
 
-with tabs[9]:
+with tabs[8]:
     st.subheader("Architecture")
     st.graphviz_chart(ARCHITECTURE, width="stretch")
+
+
+# history
+
+STEP_MARK = {"SUCCEEDED": "✓", "FAILED": "✗", "RUNNING": "…"}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def finished_run(arn):
+    # a finished run never changes, so its details are cached for an hour
+    a = get_api()
+    return a.execution_steps(arn), a.execution(arn)
+
+
+def run_details(run):
+    if run["status"] == "RUNNING":
+        return api.execution_steps(run["arn"]), api.execution(run["arn"])
+    return finished_run(run["arn"])
+
+
+def step_chain(steps):
+    parts = []
+    for s in steps:
+        took = "" if s["seconds"] is None else f" {s['seconds']:.1f}s" if s["seconds"] < 10 else f" {s['seconds']:.0f}s"
+        parts.append(f"{s['step']} {STEP_MARK.get(s['status'], '?')}{took}")
+    return " → ".join(parts)
+
+
+def history_rows(limit):
+    rows = []
+    for run in api.executions(limit):
+        steps, detail = run_details(run)
+        out = detail["output"]
+        ingest = out.get("ingest", {})
+        note = ""
+        if out.get("generate_batch", {}).get("kaggle_downloaded"):
+            note = "Kaggle data downloaded"
+        if ingest.get("rejected"):
+            note = f"{len(ingest['rejected'])} file(s) rejected"
+        if detail["error"]:
+            cause = detail["cause"] or detail["error"]
+            try:
+                cause = json.loads(cause).get("errorMessage", cause)
+            except (ValueError, AttributeError):
+                pass
+            note = str(cause)[:120]
+        rows.append({
+            "started": run["started"],
+            "trigger": "manual" if run["name"].startswith("manual-") else "scheduled",
+            "status": run["status"],
+            "took_s": run["seconds"],
+            "steps": step_chain(steps),
+            "rows": ingest.get("total_rows"),
+            "new": ingest.get("new_rows"),
+            "note": note,
+        })
+    return rows
+
+
+with tabs[9]:
+    c1, c2, c3 = st.columns([1, 1, 4], vertical_alignment="bottom")
+    limit = c1.selectbox("Show last", [10, 20, 50], index=1, format_func=lambda n: f"{n} runs")
+    c2.button("Refresh", icon=":material/refresh:", key="history_refresh", width="stretch")
+    live = schedule["state"] == "ENABLED" or bool(st.session_state.get("active_run"))
+    c3.caption("Updates every 10 s while auto-run is on or a run is in progress." if live
+               else "Every run of the pipeline, manual or scheduled, newest first.")
+
+    @st.fragment(run_every="10s" if live else None)
+    def history_view():
+        rows = history_rows(limit)
+        if not rows:
+            st.info("No runs yet.")
+            return
+        df = pd.DataFrame(rows)
+        m = st.columns(4)
+        m[0].metric("Runs", len(df), border=True)
+        m[1].metric("Succeeded", int((df["status"] == "SUCCEEDED").sum()), border=True)
+        m[2].metric("Failed", int(df["status"].isin(["FAILED", "TIMED_OUT", "ABORTED"]).sum()), border=True)
+        m[3].metric("Scheduled / manual", f"{int((df['trigger'] == 'scheduled').sum())} / {int((df['trigger'] == 'manual').sum())}",
+                    border=True)
+        df["status"] = df["status"].map(lambda s: f"{STEP_MARK.get(s, '')} {s.title().replace('_', ' ')}")
+        table(df, height=min(80 + 35 * len(df), 720), column_config={
+            "started": st.column_config.TextColumn("started (UTC)"),
+            "took_s": st.column_config.NumberColumn("took (s)", format="%.0f"),
+            "steps": st.column_config.TextColumn("steps (time each)", width="large"),
+            "rows": st.column_config.NumberColumn("rows after", format="%d"),
+            "new": st.column_config.NumberColumn("new rows", format="%d"),
+            "note": st.column_config.TextColumn(width="medium"),
+        })
+
+    history_view()

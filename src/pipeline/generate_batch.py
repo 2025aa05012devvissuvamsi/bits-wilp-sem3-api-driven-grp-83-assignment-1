@@ -2,6 +2,7 @@
 import numpy as np
 
 from . import config
+from .kaggle_source import ensure_raw
 from .monitoring import get_logger, put_metrics
 
 log = get_logger(__name__)
@@ -21,15 +22,16 @@ def make_batch(base, size, rng):
 
 
 def run(store, run_id):
+    downloaded = ensure_raw(store, run_id)
     if not config.SYNTHETIC_ENABLED:
         log.info("synthetic batches switched off", extra={"run_id": run_id})
-        return {"rows": 0, "skipped": "disabled"}
+        return {"rows": 0, "skipped": "disabled", "kaggle_downloaded": downloaded}
 
     base = store.read_csv(config.RAW_KEY)
     current = store.read_csv(config.CURATED_KEY) if store.exists(config.CURATED_KEY) else base
     if len(current) >= config.MAX_ROWS:
         log.info("dataset at max size, no batch this run", extra={"run_id": run_id, "rows": len(current)})
-        return {"rows": 0, "skipped": "max_rows"}
+        return {"rows": 0, "skipped": "max_rows", "kaggle_downloaded": downloaded}
 
     batch = make_batch(base, config.BATCH_SIZE, np.random.default_rng())
     key = f"{config.INCOMING_PREFIX}batch_{run_id}.csv"
@@ -38,4 +40,4 @@ def run(store, run_id):
     nulls = int(batch[NULL_COLS].isna().sum().sum())
     log.info("synthetic batch written", extra={"run_id": run_id, "key": key, "rows": len(batch), "nulls_added": nulls})
     put_metrics("generate_batch", {"BatchRows": len(batch)})
-    return {"rows": len(batch), "key": key, "nulls_added": nulls}
+    return {"rows": len(batch), "key": key, "nulls_added": nulls, "kaggle_downloaded": downloaded}

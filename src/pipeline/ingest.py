@@ -1,6 +1,7 @@
 import pandas as pd
 
 from . import config
+from .kaggle_source import ensure_raw
 from .monitoring import get_logger, put_metrics
 
 log = get_logger(__name__)
@@ -26,6 +27,7 @@ def pending_files(store):
 
 
 def run(store, run_id):
+    ensure_raw(store, run_id)
     if store.exists(config.CURATED_KEY):
         curated = store.read_csv(config.CURATED_KEY)
     else:

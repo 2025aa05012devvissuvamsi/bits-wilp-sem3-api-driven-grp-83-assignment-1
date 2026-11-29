@@ -5,13 +5,17 @@ Everything happens in the browser, nothing to install on your laptop. Plan about
 
 You will end up with: the pipeline deployed in your AWS account, the app live on Streamlit Cloud, and a demo video.
 
+**Code:** https://github.com/2025aa05012devvissuvamsi/bits-wilp-sem3-api-driven-grp-83-assignment-1
+
 ---
 
 ## 1. Accounts (use your BITS email)
 
 **GitHub**
 - Sign in (or sign up) at github.com.
-- Open the group repo and click **Fork** (ask the repo owner to add you as a collaborator first if the repo is private).
+- Open https://github.com/2025aa05012devvissuvamsi/bits-wilp-sem3-api-driven-grp-83-assignment-1 and click **Fork**
+  (needed for Streamlit Cloud, which deploys from your own GitHub account).
+  If the repo is private, ask the owner to add you as a collaborator first.
 
 **Kaggle**
 - Sign up at kaggle.com with your BITS email.
@@ -32,9 +36,9 @@ You will end up with: the pipeline deployed in your AWS account, the app live on
 ## 2. Deploy the pipeline (AWS CloudShell, ~15 min)
 
 1. AWS console (Sydney) → click the **`>_` CloudShell** icon in the top bar.
-2. Run, replacing `<you>` with your GitHub username:
+2. Run:
    ```bash
-   git clone https://github.com/<you>/bits-wilp-sem3-api-driven-grp-83-assignment-1.git grp83
+   git clone https://github.com/2025aa05012devvissuvamsi/bits-wilp-sem3-api-driven-grp-83-assignment-1.git grp83
    cd grp83
    sam build
    sam deploy --parameter-overrides KaggleApiToken=<your-kaggle-token>
@@ -59,7 +63,9 @@ You do **not** upload any data. The first pipeline run downloads `train.csv` fro
 ## 4. Put the app online (Streamlit Cloud, ~5 min)
 
 1. share.streamlit.io → **Create app** → **Deploy a public app from GitHub**.
-2. Repository: your fork · Branch: `main` · Main file path: `app/app.py` · pick an App URL.
+2. Repository: **your fork** (`<your-github-user>/bits-wilp-sem3-api-driven-grp-83-assignment-1`) · Branch: `main` ·
+   Main file path: `app/app.py` · pick an App URL.
+   To pick up later changes from the main repo: your fork on GitHub → **Sync fork** → **Update branch**.
 3. **Advanced settings** → Python **3.13** → **Secrets**, paste with your keys from step 3:
    ```toml
    [aws]

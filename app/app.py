@@ -41,6 +41,7 @@ from streamlit import config as st_config  # noqa: E402
 from aws_api import PipelineApi  # noqa: E402
 from api_catalog import REQUESTS, build, postman_collection, postman_environment, send  # noqa: E402
 from sample_data import SAMPLE_TYPES, sample_rows, to_csv  # noqa: E402
+from insights import key_findings  # noqa: E402
 from team import GROUP, MEMBERS, bits_id, member_rows  # noqa: E402
 
 STEPS = ["GenerateBatch", "Ingest", "Preprocess", "EDA"]
@@ -571,6 +572,9 @@ with tabs[3]:
     else:
         eda = fetch_report(run_id, "eda.json")
         st.caption(f"Latest run `{run_id}` · {eda['rows']:,} rows")
+        with st.expander("Key findings", icon=":material/lightbulb:"):
+            findings = key_findings(fetch_report(run_id, "preprocess.json"), eda)
+            st.markdown("\n".join(f"- {point}" for point in findings))
 
         sub = st.tabs(["Correlations", "Binning & encoding", "Feature importance", "Charts"])
         with sub[0]:

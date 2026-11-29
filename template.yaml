@@ -1,0 +1,351 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Group 83 - house price data pipeline (ingest, preprocess, EDA) on Step Functions + Lambda
+
+Parameters:
+  Prefix:
+    Type: String
+    Default: grp83-housing
+  ScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: The 2 minute schedule. Kept off unless we are testing or recording.
+  SyntheticBatches:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional, gets an email when a pipeline run fails
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    PackageType: Image
+    Architectures: [x86_64]
+    MemorySize: 1024
+    Timeout: 120
+    Environment:
+      Variables:
+        DATA_BUCKET: !Ref DataBucket
+        METRICS_NAMESPACE: Grp83/HousingPipeline
+        SYNTHETIC_ENABLED: !Ref SyntheticBatches
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${Prefix}-data-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  # lambda functions, all from the same image with a different handler
+
+  GenerateBatchLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Prefix}-generate-batch
+      RetentionInDays: 14
+
+  GenerateBatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${Prefix}-generate-batch
+      Description: Writes a small batch of new listings into incoming/
+      ImageConfig:
+        Command: ["pipeline.handlers.generate_handler"]
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref GenerateBatchLogs
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref DataBucket
+        - CloudWatchPutMetricPolicy: {}
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: .
+      DockerTag: pipeline
+
+  IngestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Prefix}-ingest
+      RetentionInDays: 14
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${Prefix}-ingest
+      Description: Validates files in incoming/ and appends them to the curated dataset
+      ImageConfig:
+        Command: ["pipeline.handlers.ingest_handler"]
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref IngestLogs
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref DataBucket
+        - CloudWatchPutMetricPolicy: {}
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: .
+      DockerTag: pipeline
+
+  PreprocessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Prefix}-preprocess
+      RetentionInDays: 14
+
+  PreprocessFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${Prefix}-preprocess
+      Description: Summary stats, missing values, median imputation, min-max scaling
+      ImageConfig:
+        Command: ["pipeline.handlers.preprocess_handler"]
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref PreprocessLogs
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref DataBucket
+        - CloudWatchPutMetricPolicy: {}
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: .
+      DockerTag: pipeline
+
+  EdaLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Prefix}-eda
+      RetentionInDays: 14
+
+  EdaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${Prefix}-eda
+      Description: Correlations, binning, encoding, feature importance and charts
+      MemorySize: 2048
+      Timeout: 300
+      ImageConfig:
+        Command: ["pipeline.handlers.eda_handler"]
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref EdaLogs
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref DataBucket
+        - CloudWatchPutMetricPolicy: {}
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: .
+      DockerTag: pipeline
+
+  # workflow + schedule
+
+  PipelineLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/vendedlogs/states/${Prefix}-pipeline
+      RetentionInDays: 14
+
+  PipelineStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub ${Prefix}-pipeline
+      Type: STANDARD
+      DefinitionUri: statemachine/pipeline.asl.json
+      DefinitionSubstitutions:
+        GenerateFunctionArn: !GetAtt GenerateBatchFunction.Arn
+        IngestFunctionArn: !GetAtt IngestFunction.Arn
+        PreprocessFunctionArn: !GetAtt PreprocessFunction.Arn
+        EdaFunctionArn: !GetAtt EdaFunction.Arn
+      Logging:
+        Level: ALL
+        IncludeExecutionData: true
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt PipelineLogs.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref GenerateBatchFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref PreprocessFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref EdaFunction
+        - CloudWatchLogsFullAccess
+      Events:
+        EveryTwoMinutes:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub ${Prefix}-every-2-min
+            Description: Runs the data pipeline every 2 minutes
+            ScheduleExpression: rate(2 minutes)
+            State: !Ref ScheduleState
+            Input: '{"trigger": "schedule"}'
+
+  # monitoring
+
+  FailedRunAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${Prefix}-pipeline-failed
+      AlarmDescription: A pipeline run failed, check the execution in Step Functions
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref PipelineStateMachine
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlertEmail, [!Ref AlertTopic], !Ref AWS::NoValue]
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmail
+    Properties:
+      TopicName: !Sub ${Prefix}-alerts
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub ${Prefix}-pipeline
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "text", "x": 0, "y": 0, "width": 24, "height": 2,
+              "properties": {
+                "markdown": "## House price data pipeline (Group 83)\nGenerate batch -> Ingest -> Preprocess -> EDA, every 2 minutes via EventBridge Scheduler. Data and charts in s3://${DataBucket}"
+              }
+            },
+            {
+              "type": "metric", "x": 0, "y": 2, "width": 8, "height": 6,
+              "properties": {
+                "title": "Pipeline runs",
+                "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+                "metrics": [
+                  ["AWS/States", "ExecutionsStarted", "StateMachineArn", "${PipelineStateMachine}"],
+                  [".", "ExecutionsSucceeded", ".", "."],
+                  [".", "ExecutionsFailed", ".", ".", {"color": "#d62728"}]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 8, "y": 2, "width": 8, "height": 6,
+              "properties": {
+                "title": "Run time (ms)",
+                "region": "${AWS::Region}", "stat": "Average", "period": 300, "view": "timeSeries",
+                "metrics": [["AWS/States", "ExecutionTime", "StateMachineArn", "${PipelineStateMachine}"]]
+              }
+            },
+            {
+              "type": "metric", "x": 16, "y": 2, "width": 8, "height": 6,
+              "properties": {
+                "title": "Lambda duration by step (ms)",
+                "region": "${AWS::Region}", "stat": "Average", "period": 300, "view": "timeSeries",
+                "metrics": [
+                  ["AWS/Lambda", "Duration", "FunctionName", "${GenerateBatchFunction}"],
+                  ["...", "${IngestFunction}"],
+                  ["...", "${PreprocessFunction}"],
+                  ["...", "${EdaFunction}"]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 0, "y": 8, "width": 6, "height": 5,
+              "properties": {
+                "title": "Rows in dataset",
+                "region": "${AWS::Region}", "stat": "Maximum", "period": 120, "view": "singleValue", "sparkline": true,
+                "metrics": [["Grp83/HousingPipeline", "TotalRows", "Step", "ingest"]]
+              }
+            },
+            {
+              "type": "metric", "x": 6, "y": 8, "width": 6, "height": 5,
+              "properties": {
+                "title": "Ingest: new rows / rejected files",
+                "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+                "metrics": [
+                  ["Grp83/HousingPipeline", "NewRows", "Step", "ingest"],
+                  [".", "FilesRejected", ".", ".", {"color": "#d62728"}]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 12, "y": 8, "width": 6, "height": 5,
+              "properties": {
+                "title": "Missing cells found / numeric cells imputed",
+                "region": "${AWS::Region}", "stat": "Maximum", "period": 120, "view": "timeSeries",
+                "metrics": [
+                  ["Grp83/HousingPipeline", "MissingCells", "Step", "preprocess"],
+                  [".", "NumericCellsImputed", ".", "."]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 18, "y": 8, "width": 6, "height": 5,
+              "properties": {
+                "title": "Lambda errors",
+                "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+                "metrics": [
+                  ["AWS/Lambda", "Errors", "FunctionName", "${GenerateBatchFunction}"],
+                  ["...", "${IngestFunction}"],
+                  ["...", "${PreprocessFunction}"],
+                  ["...", "${EdaFunction}"]
+                ]
+              }
+            },
+            {
+              "type": "alarm", "x": 0, "y": 13, "width": 24, "height": 2,
+              "properties": {"title": "Alarms", "alarms": ["${FailedRunAlarm.Arn}"]}
+            },
+            {
+              "type": "log", "x": 0, "y": 15, "width": 24, "height": 9,
+              "properties": {
+                "title": "Pipeline activity log (latest first)",
+                "region": "${AWS::Region}", "view": "table",
+                "query": "SOURCE '${GenerateBatchLogs}' | SOURCE '${IngestLogs}' | SOURCE '${PreprocessLogs}' | SOURCE '${EdaLogs}' | fields @timestamp, run_id, logger, level, message | filter ispresent(run_id) | sort @timestamp desc | limit 100"
+              }
+            },
+            {
+              "type": "log", "x": 0, "y": 24, "width": 24, "height": 6,
+              "properties": {
+                "title": "Warnings and errors",
+                "region": "${AWS::Region}", "view": "table",
+                "query": "SOURCE '${GenerateBatchLogs}' | SOURCE '${IngestLogs}' | SOURCE '${PreprocessLogs}' | SOURCE '${EdaLogs}' | fields @timestamp, logger, level, message, reason, file | filter level in ['WARNING', 'ERROR'] | sort @timestamp desc | limit 50"
+              }
+            }
+          ]
+        }
+
+Outputs:
+  DataBucketName:
+    Value: !Ref DataBucket
+  StateMachineArn:
+    Value: !Ref PipelineStateMachine
+  ScheduleName:
+    Value: !Sub ${Prefix}-every-2-min
+  DashboardUrl:
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${Prefix}-pipeline

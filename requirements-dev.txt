@@ -1,0 +1,3 @@
+-r requirements.txt
+boto3
+kaggle>=1.8.0

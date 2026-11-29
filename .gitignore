@@ -7,6 +7,8 @@
 .env
 .env.*
 *.pem
+.streamlit/secrets.toml
+kaggle.json
 .aws/
 
 # python
@@ -19,10 +21,10 @@ venv/
 
 # sam / build
 .aws-sam/
-samconfig.toml
 
 # data and outputs
 data/
+out/
 reports/
 *.csv
 *.zip

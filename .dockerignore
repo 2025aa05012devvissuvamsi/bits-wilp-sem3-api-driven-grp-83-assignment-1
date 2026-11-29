@@ -1,0 +1,8 @@
+.git
+.aws-sam
+data
+out
+scripts
+*.md
+*.pdf
+**/__pycache__

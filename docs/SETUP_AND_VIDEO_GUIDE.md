@@ -66,6 +66,10 @@ You do **not** upload any data. The first pipeline run downloads `train.csv` fro
    access_key_id = "AKIA..."
    secret_access_key = "..."
    region = "ap-southeast-2"
+
+   [app]
+   owner = "2025aa0xxxx"   # your BITS ID (or full BITS email), shows your name at the top
+   group = "83"
    ```
 4. **Deploy**, wait 2-4 min.
 5. Settings → **Sharing** → *Only specific people can view* → add the lecturer and group emails (the app can start runs and reset data).

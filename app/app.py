@@ -14,6 +14,10 @@ try:
     aws_secrets = st.secrets.get("aws")
 except Exception:
     aws_secrets = None
+try:
+    app_secrets = dict(st.secrets.get("app", {}))
+except Exception:
+    app_secrets = {}
 if aws_secrets:
     os.environ.setdefault("AWS_ACCESS_KEY_ID", aws_secrets["access_key_id"])
     os.environ.setdefault("AWS_SECRET_ACCESS_KEY", aws_secrets["secret_access_key"])
@@ -25,6 +29,7 @@ from streamlit import config as st_config  # noqa: E402
 from aws_api import PipelineApi  # noqa: E402
 from api_catalog import REQUESTS, build, postman_collection, postman_environment, send  # noqa: E402
 from sample_data import SAMPLE_TYPES, sample_rows, to_csv  # noqa: E402
+from team import GROUP, MEMBERS, bits_id, member_rows  # noqa: E402
 
 STEPS = ["GenerateBatch", "Ingest", "Preprocess", "EDA"]
 STATUS_COLOR = {"SUCCEEDED": "green", "FAILED": "red", "RUNNING": "orange", "ABORTED": "gray", "TIMED_OUT": "red"}
@@ -307,8 +312,30 @@ with st.sidebar:
 
 # header + live run
 
-st.title("House Price Data Pipeline")
-st.caption("Ingest → pre-process → explore, automated on AWS · Group 83")
+owner_id = bits_id(app_secrets.get("owner"))
+owner_name = MEMBERS.get(owner_id)
+group_no = str(app_secrets.get("group") or GROUP)
+
+with st.container(border=True):
+    left, right = st.columns([5, 6], vertical_alignment="center")
+    with left:
+        st.markdown("## :material/real_estate_agent: House Price Data Pipeline")
+        st.markdown("Pricing insights from **1,460 Ames, Iowa home sales** (Kaggle), kept fresh as new listings arrive. "
+                    "Ingest → clean → explore, automated on AWS.")
+        if owner_name:
+            st.markdown(f":material/person: **{owner_name}** &nbsp;·&nbsp; :material/badge: {owner_id} "
+                        f"&nbsp;·&nbsp; :material/groups: Group {group_no}")
+            st.caption(f"This copy of the project is deployed and presented by {owner_name}.")
+        elif owner_id:
+            st.markdown(f":material/badge: {owner_id} &nbsp;·&nbsp; :material/groups: Group {group_no}")
+            st.caption("This BITS ID isn't in the group list below, check the `owner` value in the app secrets.")
+        else:
+            st.markdown(f":material/groups: Group {group_no}")
+            st.caption("Add `owner = \"<your BITS ID>\"` under `[app]` in the app secrets to show who runs this copy.")
+    with right:
+        st.markdown(f"**:material/home_work: Group {group_no} members**")
+        st.dataframe(pd.DataFrame(member_rows(owner_id)), hide_index=True, width="stretch",
+                     column_config={"": st.column_config.TextColumn(width="small")})
 top = st.container()
 with top:
     show_notice()
@@ -891,12 +918,17 @@ def run_details(run):
     return finished_run(run["arn"])
 
 
-def step_chain(steps):
-    parts = []
-    for s in steps:
+def step_cells(steps):
+    by_name = {s["step"]: s for s in steps}
+    cells = {}
+    for name in STEPS:
+        s = by_name.get(name)
+        if not s:
+            cells[name] = ""
+            continue
         took = "" if s["seconds"] is None else f" {s['seconds']:.1f}s" if s["seconds"] < 10 else f" {s['seconds']:.0f}s"
-        parts.append(f"{s['step']} {STEP_MARK.get(s['status'], '?')}{took}")
-    return " → ".join(parts)
+        cells[name] = f"{STEP_MARK.get(s['status'], '?')}{took}"
+    return cells
 
 
 def history_rows(limit):
@@ -921,10 +953,10 @@ def history_rows(limit):
             "started": run["started"],
             "trigger": "manual" if run["name"].startswith("manual-") else "scheduled",
             "status": run["status"],
-            "took_s": run["seconds"],
-            "steps": step_chain(steps),
-            "rows": ingest.get("total_rows"),
-            "new": ingest.get("new_rows"),
+            "took": f"{run['seconds']:.0f}s" if run["seconds"] else "",
+            **step_cells(steps),
+            "rows after": f"{ingest['total_rows']:,}" if ingest.get("total_rows") is not None else "",
+            "new rows": f"+{ingest['new_rows']}" if ingest.get("new_rows") is not None else "",
             "note": note,
         })
     return rows
@@ -954,10 +986,8 @@ with tabs[9]:
         df["status"] = df["status"].map(lambda s: f"{STEP_MARK.get(s, '')} {s.title().replace('_', ' ')}")
         table(df, height=min(80 + 35 * len(df), 720), column_config={
             "started": st.column_config.TextColumn("started (UTC)"),
-            "took_s": st.column_config.NumberColumn("took (s)", format="%.0f"),
-            "steps": st.column_config.TextColumn("steps (time each)", width="large"),
-            "rows": st.column_config.NumberColumn("rows after", format="%d"),
-            "new": st.column_config.NumberColumn("new rows", format="%d"),
+            "took": st.column_config.TextColumn(width="small"),
+            **{name: st.column_config.TextColumn(width="small") for name in STEPS},
             "note": st.column_config.TextColumn(width="medium"),
         })
 
